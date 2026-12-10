@@ -1,0 +1,66 @@
+name: Build Windows
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Pruebas
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests
+
+      - name: Compilar szewqTorrent.exe
+        run: python -m PyInstaller --noconfirm --clean szewqTorrent.spec
+
+      - name: Autoprueba del ejecutable
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\szewqTorrent.exe" -ArgumentList "--selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "La autoprueba fallo con codigo $($p.ExitCode)" }
+          Write-Host "Autoprueba OK"
+
+      - name: Crear ZIP portable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path pkg\szewqTorrent | Out-Null
+          Copy-Item dist\szewqTorrent.exe, LICENSE, THIRD_PARTY_NOTICES.md, README.md pkg\szewqTorrent\
+          Compress-Archive -Path pkg\szewqTorrent -DestinationPath dist\szewqTorrent-portable-windows.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: szewqTorrent-windows
+          path: |
+            dist/szewqTorrent.exe
+            dist/szewqTorrent-portable-windows.zip
+
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/szewqTorrent.exe
+            dist/szewqTorrent-portable-windows.zip

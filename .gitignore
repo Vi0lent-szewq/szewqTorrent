@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv*/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+*.log
+# Datos y descargas del modo portable al ejecutar desde el código
+szewqTorrent_data/
+Descargas/
