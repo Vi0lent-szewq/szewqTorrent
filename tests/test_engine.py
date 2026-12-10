@@ -8,6 +8,12 @@ from szewqtorrent.engine import Engine
 from szewqtorrent.settings import Settings
 
 
+def sha256(path):
+    import hashlib
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def make_torrent(src_dir, name, size):
     os.makedirs(os.path.join(src_dir, name), exist_ok=True)
     with open(os.path.join(src_dir, name, "a.bin"), "wb") as f:
@@ -63,8 +69,9 @@ def test_seed_download_resume(app, tmp_path):
     assert pump(app, lambda: lid in leech.views and leech.views[lid].finished, 60), "no terminó la descarga"
     assert pump(app, lambda: finished, 5)
     assert finished[0] == (lid, "payload")
-    with open(os.path.join(src, "payload", "a.bin"), "rb") as f1, open(os.path.join(dl_dir, "payload", "a.bin"), "rb") as f2:
-        assert f1.read() == f2.read()
+    # El aviso de "terminado" llega cuando los datos ya están en disco: el archivo debe ser idéntico.
+    for name in ("a.bin", "b.txt"):
+        assert sha256(os.path.join(src, "payload", name)) == sha256(os.path.join(dl_dir, "payload", name))
 
     files = leech.files(lid)
     assert len([f for f in files if not f["pad"]]) == 2

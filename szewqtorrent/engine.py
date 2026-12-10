@@ -199,6 +199,8 @@ class Engine(QObject):
         self.handles: dict[str, lt.torrent_handle] = {}
         self.views: dict[str, TorrentView] = {}
         self._pending_add: dict[str, dict] = {}
+        # Torrents terminados cuyo aviso espera a que los datos estén escritos en disco.
+        self._finish_pending: dict[str, str] = {}
         self._outstanding_resume = 0
         self._shutting_down = False
         self._metric_idx = {}
@@ -558,6 +560,7 @@ class Engine(QObject):
     def _forget(self, tid: str) -> None:
         self.handles.pop(tid, None)
         self.views.pop(tid, None)
+        self._finish_pending.pop(tid, None)
         try:
             os.remove(os.path.join(self.resume_dir, tid + ".fastresume"))
         except FileNotFoundError:
@@ -706,11 +709,12 @@ class Engine(QObject):
             if a.handle.is_valid() and tid in self.handles:
                 st = a.handle.status()
                 if st.total_payload_download > 0:
-                    self.torrent_finished.emit(tid, st.name or tid)
-                    if not self.settings.seed_after_download:
-                        self.pause(tid)
+                    # libtorrent marca el torrent como terminado cuando las piezas están verificadas,
+                    # pero puede tener datos aún en memoria: avisamos tras volcarlos al disco.
+                    self._finish_pending[tid] = st.name or tid
             if a.handle.is_valid():
-                a.handle.save_resume_data(lt.torrent_handle.save_info_dict)
+                a.handle.save_resume_data(lt.torrent_handle.save_info_dict
+                                          | lt.torrent_handle.flush_disk_cache)
                 self._outstanding_resume += 1
 
         elif isinstance(a, lt.metadata_received_alert):
@@ -734,6 +738,7 @@ class Engine(QObject):
                 tid = torrent_id(a.params.info_hashes)
             if tid not in self.handles:
                 return  # eliminado mientras se guardaba
+            self._emit_finished(tid)
             params = a.params
             # Portable: guardar la carpeta relativa a la app si está dentro de ella.
             if self._portable_base:
@@ -746,6 +751,10 @@ class Engine(QObject):
 
         elif isinstance(a, lt.save_resume_data_failed_alert):
             self._outstanding_resume = max(0, self._outstanding_resume - 1)
+            try:
+                self._emit_finished(torrent_id(a.handle))
+            except Exception:
+                pass
 
         elif isinstance(a, lt.session_stats_alert):
             self._handle_stats(a)
@@ -762,6 +771,14 @@ class Engine(QObject):
 
         elif isinstance(a, lt.storage_moved_failed_alert):
             self.message.emit("error", tr("No se pudo mover: {error}", error=a.message()))
+
+    def _emit_finished(self, tid: str) -> None:
+        name = self._finish_pending.pop(tid, None)
+        if name is None:
+            return
+        self.torrent_finished.emit(tid, name)
+        if not self.settings.seed_after_download:
+            self.pause(tid)
 
     def _check_ratio(self, v: TorrentView) -> None:
         limit = self.settings.ratio_limit
