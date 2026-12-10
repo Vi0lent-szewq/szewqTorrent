@@ -474,11 +474,23 @@ class MainWindow(QMainWindow):
         elif level == "warning":
             self.statusBar().showMessage("⚠ " + text.replace("\n", " "), 10000)
         else:
+            log.warning("Error del motor: %s", text)
             self.statusBar().showMessage("✖ " + text.replace("\n", " "), 10000)
             if self.isVisible():
-                QMessageBox.warning(self, APP_NAME, text)
+                self._show_error_box(text)
             elif self.tray is not None:
                 self.tray.showMessage(APP_NAME, text, QSystemTrayIcon.Warning, 6000)
+
+    def _show_error_box(self, text: str) -> None:
+        """Aviso NO modal: los errores llegan en segundo plano y no deben bloquear la ventana."""
+        box = getattr(self, "_error_box", None)
+        if box is None:
+            box = QMessageBox(QMessageBox.Warning, APP_NAME, "", QMessageBox.Ok, self)
+            box.setWindowModality(Qt.NonModal)
+            self._error_box = box
+        box.setText(text)
+        box.show()
+        box.raise_()
 
     def _update_counts(self) -> None:
         counts = dict.fromkeys(FILTERS, 0)

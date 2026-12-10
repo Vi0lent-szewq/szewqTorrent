@@ -122,3 +122,23 @@ def test_main_window_flow(app, tmp_path, monkeypatch):
     win.quit_app()
     seeder.shutdown()
     assert os.path.isfile(str(tmp_path / "settings.json"))
+
+
+def test_engine_error_does_not_block(app, tmp_path):
+    """Un error del motor muestra un aviso no modal (antes un QMessageBox modal podía bloquear)."""
+    from PySide6.QtCore import QTimer
+
+    s = Settings(download_dir=str(tmp_path / "dl"), listen_port=1, clipboard_monitor=False)
+    eng = Engine(s, data_dir=str(tmp_path / "c"), listen_interfaces="127.0.0.1:0", local_only=True)
+    win = MainWindow(eng, s)
+    win.show()
+    done = []
+    QTimer.singleShot(0, lambda: (eng.message.emit("error", "fallo de prueba"), done.append(True)))
+    assert pump(app, lambda: done, 5), "el aviso de error bloqueó la ventana"
+    assert win._error_box.isVisible() and not win._error_box.isModal()
+    eng.message.emit("error", "otro fallo")
+    assert win._error_box.text() == "otro fallo"
+    win._error_box.close()
+    win._quitting = True
+    eng.shutdown()
+    win.close()

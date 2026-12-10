@@ -15,7 +15,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pyinstaller>=6.10", "pytest>=8"]
+dev = ["pyinstaller>=6.10", "pytest>=8", "pytest-timeout>=2.3"]
 
 [project.gui-scripts]
 szewqtorrent = "szewqtorrent.__main__:main"

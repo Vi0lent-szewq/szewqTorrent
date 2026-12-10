@@ -10,9 +10,15 @@ on:
 permissions:
   contents: write
 
+# Una subida nueva cancela la compilación anterior de la misma rama.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +36,7 @@ jobs:
       - name: Pruebas
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests
+        run: python -m pytest -q --timeout=300 tests
 
       - name: Compilar szewqTorrent.exe
         run: python -m PyInstaller --noconfirm --clean szewqTorrent.spec
