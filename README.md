@@ -76,7 +76,8 @@ szewqTorrent\
 
 Sube esta carpeta a un repositorio de GitHub. El flujo `.github/workflows/build-windows.yml`
 ejecuta las pruebas, compila el `.exe`, lo autoprueba y lo deja en la pestaña **Actions**
-(artefacto `szewqTorrent-windows`). Si creas una etiqueta `v1.0.0`, también publica una *release*.
+(artefacto `szewqTorrent-windows`). Cada subida a `main` publica además la *release*
+`vX.Y.Z` con la versión de `szewqtorrent/__init__.py` (para sacar una versión nueva, sube ese número).
 
 ### Ejecutar sin compilar
 

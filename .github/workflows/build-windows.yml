@@ -56,11 +56,24 @@ jobs:
             dist/szewqTorrent.exe
             dist/szewqTorrent-portable-windows.zip
 
+      - name: Leer versión
+        id: version
+        shell: pwsh
+        run: |
+          $v = python -c "import szewqtorrent; print(szewqtorrent.APP_VERSION)"
+          "tag=v$v" >> $env:GITHUB_OUTPUT
+
+      # Publica (o actualiza) la release vX.Y.Z al subir a main o al crear una etiqueta v*.
+      # La etiqueta la crea la propia acción si no existe.
       - name: Publicar release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.version.outputs.tag }}
+          name: szewqTorrent ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
+          make_latest: true
           files: |
             dist/szewqTorrent.exe
             dist/szewqTorrent-portable-windows.zip
